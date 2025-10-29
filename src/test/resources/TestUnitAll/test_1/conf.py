@@ -2,20 +2,20 @@
 #
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
-import sys
 import inspect
 import json
 from pathlib import Path
-from datetime import datetime
 
 # sphinx
 import sphinx.util
 from sphinx.application import Sphinx
 from sphinx.config import Config
-from sphinx.util import Tee
+#from sphinx.io import read_doc as sphinx_io_read_doc
 
 # mlx.traceability
 import mlx.traceability
+from mlx.traceability import TraceableCollection
+from mlx.traceability import TraceableItem
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -44,17 +44,8 @@ autosectionlabel_prefix_document = True
 # -- Options for TRACEABILITY output -------------------------------------------------
 # https://melexis.github.io/sphinx-traceability-extension/configuration.html#configuration
 
-traceability_render_relationship_per_item = False
-traceability_notifications = {
-    'undefined-reference': 'UNDEFINED_REFERENCE'
-}
-
-def traceability_inspect_item(name, collection):
-    try:
-        pass
-    except Exception as e:
-        logger.info(e, exc_info=True)
-        raise e
+traceability_render_relationship_per_item: bool = False
+traceability_notifications: dict[str, str] = {'undefined-reference': 'UNDEFINED_REFERENCE'}
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
@@ -85,6 +76,23 @@ def project_config_inited(app: Sphinx, config: Config) -> None:
         config.author = 'exqudens'
         logger.info(f"-- [{inspect.currentframe().f_code.co_name}] config.author: '{config.author}'")
 
+        def traceability_inspect_item(name: str, collection: TraceableCollection) -> None:
+            try:
+                item: None | TraceableItem = collection.get_item(name)
+
+                if not item:
+                    return None
+
+                item_identifier: str = str(item.identifier)
+                item_content: str = str(item.content)
+
+                config.xlsx_traceability_items_content[item_identifier] = item_content
+            except Exception as e:
+                logger.info(e, exc_info=True)
+                raise e
+
+        config.traceability_inspect_item = traceability_inspect_item
+
         #rst_prolog = '.. |project| replace:: ' + project + '\n\n'
         #rst_prolog += '.. |release| replace:: ' + release + '\n\n'
 
@@ -103,7 +111,14 @@ def project_build_finished(app: Sphinx, exception: None | Exception) -> None:
     try:
         logger.info(f"-- [{inspect.currentframe().f_code.co_name}] bgn")
 
-        # TODO
+        #tmp: dict[str, str] = app.config.xlsx_traceability_items_content
+        #sphinx_io_read_doc(app=app, env=None, filename='index.rst')
+
+        result: dict[str, str] = app.config.xlsx_traceability_items_content
+        result_json: str = json.dumps(result, indent=4)
+
+        Path(app.outdir).mkdir(parents=True, exist_ok=True)
+        Path(app.outdir).joinpath('traceability-item-content.json').write_bytes(result_json.encode())
 
         logger.info(f"-- [{inspect.currentframe().f_code.co_name}] end")
     except Exception as e:
@@ -112,6 +127,8 @@ def project_build_finished(app: Sphinx, exception: None | Exception) -> None:
 
 def setup(app: Sphinx):
     try:
+        app.add_config_value('xlsx_traceability_items_content', dict(), True)
+
         app.connect('config-inited', project_config_inited)
         app.connect('build-finished', project_build_finished)
     except Exception as e:
