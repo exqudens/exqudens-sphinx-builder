@@ -1,0 +1,40 @@
+[build-system]
+requires = ["pdm-backend"]
+build-backend = "pdm.backend"
+
+[project]
+name = "exqudens-sphinx-builder"
+version = "0.0.1"
+description = "Exqudens Sphinx Builder"
+requires-python = ">=3"
+dependencies = [
+    "Sphinx==6.2.1",
+    "linuxdoc==20230506",
+    "mlx.traceability==10.0.0",
+    "openpyxl==3.1.5"
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest==8.3.4"
+]
+
+[tool.pdm.build]
+includes = ["src/main/py"]
+package-dir = "src/main/py"
+
+[tool.pytest.ini_options]
+pythonpath = [
+    "src/main/py",
+    "src/test/py"
+]
+testpaths = [
+    "src/test/py"
+]
+junit_family = "xunit1"
+log_level = "DEBUG"
+log_format = "%(levelname).4s %(asctime)s.%(msecs)03d [%(threadName)s] (%(name)s:%(filename)s:%(lineno)d) [%(funcName)s]: %(message)s"
+log_date_format = "%Y-%m-%d %H:%M:%S"
+log_cli = true
+log_file = "build/test/out/log/txt/log.txt"
+addopts = "--junit-xml=build/test/out/report/xml/report.xml"
